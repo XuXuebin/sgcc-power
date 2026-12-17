@@ -11,7 +11,7 @@ services:
       TZ: Asia/Shanghai
       SGCC_ADDR: ":8099"
       SGCC_DATA_DIR: /data
-      # 必填：请自行提供国网信封协议对应的 SM2 公私钥（十六进制）
+      # 可选：覆盖内置的国网 App 信封通信 SM2 公私钥（留空使用内置默认值）
       SGCC_SM2_PUBLIC: "${SGCC_SM2_PUBLIC:-}"
       SGCC_SM2_PRIVATE: "${SGCC_SM2_PRIVATE:-}"
       # 可选：设置后使用 AES-256-GCM 加密持久化 config.enc；留空则以明文 JSON 保存

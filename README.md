@@ -38,8 +38,8 @@
 
 | 变量 | 必填 | 默认值 | 说明 |
 |---|---|---|---|
-| `SGCC_SM2_PUBLIC` | 是 | — | 网关请求信封使用的 SM2 公钥（未压缩十六进制，65 字节 / 130 hex） |
-| `SGCC_SM2_PRIVATE` | 是 | — | 网关响应密钥解密使用的 SM2 私钥（32 字节 / 64 hex） |
+| `SGCC_SM2_PUBLIC` | 否 | 内置默认值 | 覆盖网关请求信封使用的 SM2 公钥（130 hex）；为国网 App 通用通信参数，非个人凭据 |
+| `SGCC_SM2_PRIVATE` | 否 | 内置默认值 | 覆盖网关响应密钥解密使用的 SM2 私钥（64 hex）；参考 [elvin-li/unihome](https://github.com/elvin-li/unihome/blob/main/unihome/platforms/sgcc/app_client.py)，若官方轮换密钥可直接通过环境变量覆盖 |
 | `SGCC_BASE_URL` | 否 | `https://csc-service.sgcc.com.cn:28630` | 网关基础地址 |
 | `SGCC_ADDR` | 否 | `:8099` | HTTP 监听地址 |
 | `SGCC_DATA_DIR` | 否 | `./data` | 持久化配置 `config.enc` 与快照 `latest.json` 目录 |
@@ -56,11 +56,14 @@
 
 ### Docker Compose（推荐）
 
+开箱即用，直接启动：
+
 ```bash
-export SGCC_SM2_PUBLIC="<your-sm2-public-hex>"
-export SGCC_SM2_PRIVATE="<your-sm2-private-hex>"
 # 可选：启用配置加密
 # export SGCC_PASSPHRASE="<your-strong-passphrase>"
+# 可选：覆盖内置 SM2 通信密钥
+# export SGCC_SM2_PUBLIC="<hex>"
+# export SGCC_SM2_PRIVATE="<hex>"
 
 docker compose up -d --build
 ```
@@ -73,7 +76,7 @@ docker compose up -d --build
 
 ```bash
 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o sgcc-power ./cmd/sgcc-power
-SGCC_SM2_PUBLIC=... SGCC_SM2_PRIVATE=... ./sgcc-power
+./sgcc-power
 ```
 
 ## API 接口
@@ -112,4 +115,4 @@ SGCC_SM2_PUBLIC=... SGCC_SM2_PRIVATE=... ./sgcc-power
 
 ## 免责声明
 
-本项目仅供个人自托管与技术学习交流使用，不包含任何官方客户端逆向密钥或内置凭据，亦与国家电网有限公司无任何关联。请合理控制刷新频率（默认 30 分钟），勿用于商业用途或高频自动化请求。
+本项目仅供个人自托管与技术学习交流使用。内置默认信封通信密钥为国网官方客户端通用协议参数（参考开源项目 [elvin-li/unihome](https://github.com/elvin-li/unihome/blob/main/unihome/platforms/sgcc/app_client.py)），不包含任何个人账号凭据，亦与国家电网有限公司无任何关联。请合理控制刷新频率（默认 30 分钟），勿用于商业用途或高频自动化请求。

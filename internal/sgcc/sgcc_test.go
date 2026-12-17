@@ -2,14 +2,25 @@ package sgcc
 
 import "testing"
 
-func TestMissingSM2KeysReturnError(t *testing.T) {
+func TestSM2KeyDefaultsAndOverrideValidation(t *testing.T) {
 	t.Setenv("SGCC_SM2_PUBLIC", "")
 	t.Setenv("SGCC_SM2_PRIVATE", "")
-	if _, err := nativePublicKey(); err == nil {
-		t.Fatalf("nativePublicKey() expected error when SGCC_SM2_PUBLIC is unset")
+	pk, err := nativePublicKey()
+	if err != nil || pk == nil {
+		t.Fatalf("nativePublicKey() expected valid default key, got pk=%v err=%v", pk, err)
 	}
+	if got := nativeSM2PrivateKeyHex(); len(got) != 64 {
+		t.Fatalf("nativeSM2PrivateKeyHex() len = %d, want 64", len(got))
+	}
+
+	t.Setenv("SGCC_SM2_PUBLIC", "invalid")
+	if _, err := nativePublicKey(); err == nil {
+		t.Fatalf("nativePublicKey() expected error for invalid SGCC_SM2_PUBLIC override")
+	}
+
+	t.Setenv("SGCC_SM2_PRIVATE", "zz")
 	if _, err := nativeDecryptRespKey("00"); err == nil {
-		t.Fatalf("nativeDecryptRespKey() expected error when SGCC_SM2_PRIVATE is unset")
+		t.Fatalf("nativeDecryptRespKey() expected error for invalid SGCC_SM2_PRIVATE override")
 	}
 }
 

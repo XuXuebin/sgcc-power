@@ -29,12 +29,26 @@ func nativeBaseURL() string {
 	return defaultNativeBaseURL
 }
 
+// Default SGCC app envelope SM2 keys (shared app-channel parameters, not personal credentials).
+// Reference: https://github.com/elvin-li/unihome/blob/main/unihome/platforms/sgcc/app_client.py
+// Override with SGCC_SM2_PUBLIC / SGCC_SM2_PRIVATE environment variables if needed.
+const (
+	defaultNativeSM2PublicKeyHex  = "04D54900D0B810444F98F4ECBA5DE20CACE10BF02635F3B4358EE24367519148B34CC4EB8421B220BA112BCA0CA6A43EAB10B96DD35A61E27921F09E81E622F10C"
+	defaultNativeSM2PrivateKeyHex = "7915640AAC310B269B0EB6A6D1978113F41DD56E3F2C6368D4696E9C90BE82F4"
+)
+
 func nativeSM2PublicKeyHex() string {
-	return strings.TrimSpace(os.Getenv("SGCC_SM2_PUBLIC"))
+	if v := strings.TrimSpace(os.Getenv("SGCC_SM2_PUBLIC")); v != "" {
+		return v
+	}
+	return defaultNativeSM2PublicKeyHex
 }
 
 func nativeSM2PrivateKeyHex() string {
-	return strings.TrimSpace(os.Getenv("SGCC_SM2_PRIVATE"))
+	if v := strings.TrimSpace(os.Getenv("SGCC_SM2_PRIVATE")); v != "" {
+		return v
+	}
+	return defaultNativeSM2PrivateKeyHex
 }
 
 // Client talks to the native app gateway (csc-service) for one account.
