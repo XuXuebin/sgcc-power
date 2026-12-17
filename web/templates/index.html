@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>电费</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/css/base.css?v={{.AssetHash}}">
+<link rel="stylesheet" href="/static/css/cards.css?v={{.AssetHash}}">
+<link rel="stylesheet" href="/static/css/modal.css?v={{.AssetHash}}">
+</head>
+<body>
+{{template "topbar" .}}
+<main class="wrap">
+  <div id="banners"></div>
+  <div id="households" hidden></div>
+</main>
+{{template "modal" .}}
+<div class="sr" id="sr-status" role="status" aria-live="polite"></div>
+<script defer src="/static/js/api.js?v={{.AssetHash}}"></script>
+<script defer src="/static/js/render.js?v={{.AssetHash}}"></script>
+<script defer src="/static/js/modal.js?v={{.AssetHash}}"></script>
+<script defer src="/static/js/app.js?v={{.AssetHash}}"></script>
+</body>
+</html>

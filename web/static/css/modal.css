@@ -1,0 +1,140 @@
+/* ---------- native modal dialog ---------- */
+dialog.dlg{
+  padding:0;
+  width:min(460px,calc(100vw - 32px));
+  max-width:calc(100vw - 32px);
+  max-height:min(86vh,86dvh);
+  margin:auto;
+  background:var(--surface);
+  color:var(--text-1);
+  border:1px solid var(--line-2);
+  border-radius:16px;
+  box-shadow:0 24px 64px rgba(0,0,0,.55),inset 0 1px 0 rgba(232,238,240,.06);
+  overflow:hidden;
+}
+dialog.dlg[open]{
+  display:flex;
+  flex-direction:column;
+}
+dialog.dlg:modal{
+  overscroll-behavior:contain;
+}
+dialog.dlg::backdrop{
+  background:rgba(4,8,10,.72);
+  backdrop-filter:blur(4px);
+  overflow:hidden;
+  overscroll-behavior:contain;
+}
+
+.dlg-head{
+  flex:0 0 auto;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:16px 20px;border-bottom:1px solid var(--line);
+}
+.dlg-head-l{display:flex;align-items:center;gap:8px;min-width:0}
+.dlg-title{font-size:16px;line-height:24px;font-weight:600;color:var(--text-1);white-space:nowrap}
+.dlg-count{
+  font-size:11.5px;line-height:16px;font-weight:500;color:var(--text-3);
+  background:var(--surface-2);border:1px solid var(--line);border-radius:999px;
+  padding:1px 7px;font-variant-numeric:tabular-nums;
+}
+.dlg-count[hidden]{display:none}
+.dlg-back{
+  display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px 0 6px;
+  background:transparent;border:1px solid var(--line-2);border-radius:8px;
+  color:var(--text-2);font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;
+}
+.dlg-back[hidden]{display:none}
+.dlg-back:hover{background:var(--surface-2);border-color:var(--line-input);color:var(--text-1)}
+.dlg-close{
+  position:relative;flex:0 0 auto;width:30px;height:30px;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:transparent;border:1px solid transparent;border-radius:8px;
+  color:var(--text-2);cursor:pointer;padding:0;
+}
+.dlg-close::after{content:"";position:absolute;inset:-6px}
+.dlg-close:hover{background:var(--surface-2);border-color:var(--line-2);color:var(--text-1)}
+
+.dlg-body{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:var(--line-2) transparent;
+  padding:16px 20px;
+}
+.dlg-body::-webkit-scrollbar{width:6px}
+.dlg-body::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:3px}
+.dlg-foot{
+  flex:0 0 auto;
+  padding:14px 20px 18px;
+  border-top:1px solid var(--line);
+}
+.dlg-foot[hidden]{display:none}
+.dlg-foot .btn-primary{margin-top:0}
+
+/* ---------- account rows ---------- */
+.alist{display:flex;flex-direction:column;gap:10px}
+.alist-empty{
+  padding:20px 12px;text-align:center;font-size:12.5px;line-height:18px;color:var(--text-3);
+  background:var(--well);border:1px dashed var(--line-2);border-radius:var(--r-well);
+}
+.arow{
+  background:var(--well);border:1px solid var(--line);border-radius:var(--r-well);
+  padding:12px 14px;transition:border-color .15s ease;
+}
+.arow.is-new{border-color:var(--ok)}
+.arow-main{display:flex;align-items:center;justify-content:space-between;gap:10px 12px}
+.ainfo{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:3px}
+.atop{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.aname{font-size:14px;line-height:20px;font-weight:600;color:var(--text-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.astat{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;line-height:16px;color:var(--text-3);white-space:nowrap}
+.astat .dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.astat.ok{color:var(--ok)}
+.astat.warn{color:var(--warn)}
+.astat.danger{color:var(--danger)}
+.asub{font-size:12px;line-height:16px;color:var(--text-3);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.acts{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.acts .btn-ghost{height:30px;padding:0 10px;font-size:12px}
+.aconfirm{font-size:12.5px;line-height:18px;color:var(--text-2);min-width:0;overflow-wrap:anywhere;flex:1 1 auto}
+
+/* ---------- sms login form ---------- */
+.form{display:flex;flex-direction:column;min-width:0}
+.form-sub{margin:0 0 16px;font-size:12.5px;line-height:18px;color:var(--text-2)}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:11.5px;line-height:16px;font-weight:500;color:var(--text-2);margin-bottom:6px}
+.inp{
+  width:100%;height:44px;padding:0 12px;background:var(--well);border:1px solid var(--line-input);
+  border-radius:var(--r-ctl);color:var(--text-1);font-size:14px;font-family:inherit;
+  font-variant-numeric:tabular-nums;
+}
+.inp::placeholder{color:var(--text-3)}
+.inp:hover{border-color:var(--line-2)}
+.inp:focus{border-color:var(--text-2)}
+.inp:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.inp[aria-invalid="true"]{border-color:var(--danger)}
+.coderow{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:8px}
+.btn-send{
+  width:104px;height:44px;padding:0 4px;background:var(--surface-2);border:1px solid var(--line-2);
+  border-radius:var(--r-ctl);color:var(--text-1);font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;
+}
+.btn-send:hover:not(:disabled):not(.is-off){background:var(--surface-2);border-color:var(--line-input)}
+.btn-send:active:not(:disabled):not(.is-off){border-color:var(--line-input);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.btn-send.is-off,.btn-send:disabled{background:transparent;color:var(--text-3);border-color:var(--line);cursor:not-allowed}
+.fmsg{margin-top:12px;min-height:18px;display:flex;align-items:center;gap:6px;font-size:12px;line-height:18px;color:var(--text-2)}
+.fmsg.ok{color:var(--ok)}
+.fmsg.err{color:var(--danger)}
+.fdot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.ferr{margin-top:6px;font-size:12px;line-height:16px;color:var(--danger)}
+.ferr[hidden]{display:none}
+
+@media (max-width:639px){
+  .dlg-head{padding:14px 16px}
+  .dlg-body{padding:14px 16px}
+  .dlg-foot{padding:12px 16px 16px}
+  .arow{padding:11px 12px}
+  .arow-main{flex-wrap:wrap}
+  .inp{font-size:16px}
+  .btn-send{font-size:13px}
+}

@@ -1,0 +1,45 @@
+{{define "modal"}}
+<dialog class="dlg" id="acctDlg" closedby="any" aria-labelledby="dlgTitle">
+  <div class="dlg-head">
+    <div class="dlg-head-l">
+      <button type="button" class="dlg-back" id="dlgBack" hidden aria-label="返回账号管理">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5"/></svg>
+        <span>返回</span>
+      </button>
+      <h1 class="dlg-title" id="dlgTitle">账号管理</h1>
+      <span class="dlg-count" id="dlgCount" hidden></span>
+    </div>
+    <button type="button" class="dlg-close" id="dlgClose" aria-label="关闭">
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5 12.5 12.5M12.5 3.5 3.5 12.5"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body">
+    <div id="dlgManage">
+      <div id="acctList" class="alist" role="region" aria-label="账号列表"></div>
+    </div>
+    <div id="dlgLogin" hidden>
+      <form class="form" id="loginForm" action="/api/login/verify" method="POST" novalidate>
+        <p class="form-sub" id="loginSub">用手机号登录网上国网，登录后自动拉取户号与电费数据</p>
+        <div class="field">
+          <label for="phone">手机号</label>
+          <input class="inp" id="phone" name="phone" type="tel" inputmode="numeric" maxlength="11" autocomplete="tel" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="11 位手机号" aria-describedby="phoneErr">
+          <div class="ferr" id="phoneErr" role="alert" hidden>请输入 11 位手机号</div>
+        </div>
+        <div class="field">
+          <label for="code">验证码</label>
+          <div class="coderow">
+            <input class="inp" id="code" name="code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="6 位验证码" aria-describedby="codeErr">
+            <button type="button" class="btn-send" id="sendBtn">获取验证码</button>
+          </div>
+          <div class="ferr" id="codeErr" role="alert" hidden>请输入验证码</div>
+        </div>
+        <button type="submit" class="btn-primary" id="loginBtn">登录</button>
+        <div class="fmsg" id="formMsg" aria-live="polite"></div>
+      </form>
+    </div>
+  </div>
+  <div class="dlg-foot" id="dlgFoot">
+    <button type="button" class="btn-primary" id="addAcctBtn">添加账号</button>
+  </div>
+</dialog>
+{{end}}

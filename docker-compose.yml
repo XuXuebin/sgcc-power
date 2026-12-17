@@ -1,0 +1,18 @@
+services:
+  sgcc-power:
+    build: .
+    container_name: sgcc-power
+    restart: unless-stopped
+    ports:
+      - "8099:8099"
+    volumes:
+      - ./data:/data
+    environment:
+      TZ: Asia/Shanghai
+      SGCC_ADDR: ":8099"
+      SGCC_DATA_DIR: /data
+      # 必填：请自行提供国网信封协议对应的 SM2 公私钥（十六进制）
+      SGCC_SM2_PUBLIC: "${SGCC_SM2_PUBLIC:-}"
+      SGCC_SM2_PRIVATE: "${SGCC_SM2_PRIVATE:-}"
+      # 可选：设置后使用 AES-256-GCM 加密持久化 config.enc；留空则以明文 JSON 保存
+      SGCC_PASSPHRASE: "${SGCC_PASSPHRASE:-}"

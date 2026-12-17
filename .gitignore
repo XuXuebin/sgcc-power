@@ -1,0 +1,23 @@
+# Build & release artifacts
+/sgcc-power
+/deploy/sgcc-power
+/deploy/*.tar.gz
+/mkconfig
+*.exe
+
+# Runtime config, secrets, logs & snapshots
+/data/
+.env
+.env.*
+/deploy/config.enc
+config.enc
+latest.json
+passphrase
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

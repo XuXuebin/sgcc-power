@@ -1,0 +1,23 @@
+{{define "topbar"}}
+<header class="topbar" id="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <h1>电费</h1>
+      <span class="brand-sub">网上国网</span>
+    </div>
+    <div class="hstat">
+      <span class="meta" id="meta" data-ok="true"><i class="meta__dot" aria-hidden="true"></i><span class="meta__txt" id="metaTxt">更新于 —</span></span>
+      <div class="hactions">
+        <button type="button" class="acctbtn" id="acctBtn" data-tone="idle" data-fk="acct" aria-haspopup="dialog" aria-controls="acctDlg">
+          <i class="acctbtn__dot" aria-hidden="true"></i>
+          <span class="acctbtn__txt" id="acctBtnTxt">未登录</span>
+          <svg class="acctbtn__chev" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
+        </button>
+        <button type="button" class="iconbtn" id="refreshBtn" aria-label="刷新" title="刷新" data-fk="refresh">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.4 8a5.4 5.4 0 1 1-1.58-3.82"/><path d="M13.5 1.9v3.3h-3.3"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+{{end}}
