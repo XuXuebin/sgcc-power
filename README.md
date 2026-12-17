@@ -113,6 +113,18 @@ CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o sgcc-power ./cmd/sgcc-power
           prefix: "¥"
 ```
 
+## 赞赏支持
+
+如果这个项目对你有帮助，欢迎请作者喝杯咖啡：
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/sponsor-dark.jpg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/sponsor-light.jpg" />
+    <img src="docs/sponsor-light.jpg" width="620" alt="请作者喝杯咖啡" />
+  </picture>
+</p>
+
 ## 免责声明
 
 本项目仅供个人自托管与技术学习交流使用。内置默认信封通信密钥为国网官方客户端通用协议参数（参考开源项目 [elvin-li/unihome](https://github.com/elvin-li/unihome/blob/main/unihome/platforms/sgcc/app_client.py)），不包含任何个人账号凭据，亦与国家电网有限公司无任何关联。请合理控制刷新频率（默认 30 分钟），勿用于商业用途或高频自动化请求。
