@@ -25,6 +25,12 @@
         if (act === 'retry') SGCC.api.manualRefresh();
         else if (act === 'open-login') SGCC.modal.openModal('login', 'empty', b);
         else if (act === 'open-manage') SGCC.modal.openModal('manage', 'empty', b);
+        else if (act === 'day-range') {
+          const days = parseInt(b.getAttribute('data-days'), 10);
+          SGCC.history.setRange(b.getAttribute('data-hh'), isNaN(days) ? 7 : days);
+        } else if (act === 'open-history') {
+          SGCC.history.open(b.getAttribute('data-hh'), b);
+        }
       });
     }
 
@@ -40,6 +46,7 @@
     }
 
     SGCC.modal.bindDialog();
+    SGCC.history.bindDialog();
 
     const form = document.getElementById('loginForm');
     if (form) {

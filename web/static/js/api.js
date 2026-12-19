@@ -32,7 +32,10 @@
     modalMode: 'manage',
     modalSource: 'topbar',
     lastInvoker: null,
-    highlightAccount: ''
+    highlightAccount: '',
+    dayRange: {},
+    historyCache: {},
+    historyPending: {}
   };
 
   let announceTimer = null;
@@ -269,9 +272,11 @@
   function applyState(s) {
     if (!s || typeof s !== 'object') return;
     const o = SGCC.render.snap();
+    const prevAt = store.lastAt;
     store.state = s;
     store.lastAt = String(s.updated_at === null || s.updated_at === undefined ? '' : s.updated_at);
     store.metaHint = '';
+    if (SGCC.history) SGCC.history.onStateChange(prevAt, store.lastAt);
     SGCC.render.renderAll(s);
     if (SGCC.modal && SGCC.modal.isOpen() && store.modalMode === 'manage') {
       SGCC.modal.renderAcctRows(null);

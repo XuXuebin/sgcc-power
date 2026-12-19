@@ -28,8 +28,14 @@
     return out;
   }
 
-  function daysModel(h, today) {
-    const list = dayList(h);
+  function daysModel(h, today, range) {
+    let list;
+    if (range === 7) {
+      list = dayList(h);
+    } else {
+      const cached = h.id ? SGCC.history.seriesFor(h.id, range) : null;
+      list = cached && Array.isArray(cached.days) ? cached.days : [];
+    }
     const map = {};
     for (let i = 0; i < list.length; i++) {
       if (!map[list[i].date]) map[list[i].date] = list[i];
@@ -37,7 +43,7 @@
     const dates = Object.keys(map).sort();
     const valid = u.DATE_RE.test(today);
     const past = valid ? dates.filter(function (x) { return x < today; }) : dates;
-    const picked = past.slice(-7);
+    const picked = past.slice(-range);
     const rows = [];
     for (let j = 0; j < picked.length; j++) {
       const dd = map[picked[j]];
@@ -54,8 +60,29 @@
     }
     return {
       rows: rows, valid: valid, todayStr: today, todayRow: trow, todayTotal: ttotal,
-      tou: tou, hasDays: list.length > 0
+      tou: tou, hasDays: list.length > 0, range: range
     };
+  }
+
+  function rangeOf(h) {
+    const id = h && h.id ? String(h.id) : '';
+    const r = id && store.dayRange[id];
+    return (r === 30 || r === 90) ? r : 7;
+  }
+
+  function rangeTabs(h, range) {
+    if (!h.id) return '';
+    const ranges = [7, 30, 90];
+    let out = '<span class="rtabs" role="tablist" aria-label="日用电周期">';
+    for (let i = 0; i < ranges.length; i++) {
+      const on = ranges[i] === range;
+      out += `<button type="button" role="tab" class="rtab${on ? ' on' : ''}" aria-selected="${on}" data-act="day-range" data-hh="${u.esc(h.id)}" data-days="${ranges[i]}" data-fk="range-${u.esc(h.id)}-${ranges[i]}">${ranges[i]} 天</button>`;
+    }
+    return out + '</span>';
+  }
+
+  function chartHead(title, sub, tabs) {
+    return `<div class="shead"><span class="st">${u.esc(title)}${sub ? `<span class="sv">${u.esc(sub)}</span>` : ''}</span>${tabs}</div>`;
   }
 
   function pctsOf(vals) {
@@ -241,7 +268,7 @@
         `<div class="n">${u.one(segs[k].v)}<span class="pct">${pc[k]}%</span></div></div>`;
     }
     html += '</div>';
-    return secHTML('峰谷分时', '近 7 日合计 ' + u.one(total) + ' kWh', html);
+    return secHTML('峰谷分时', '近 ' + m.range + ' 日合计 ' + u.one(total) + ' kWh', html);
   }
 
   function barInner(d, total) {
@@ -267,7 +294,7 @@
     return inner;
   }
 
-  function chartSection(m) {
+  function chartSection(m, h) {
     const cols = m.rows.slice();
     if (m.valid) {
       cols.push({
@@ -285,6 +312,9 @@
 
     let plot = '';
     let axis = '';
+    const range = m.range;
+    const long = range > 7;
+    const labelEvery = long ? Math.max(1, Math.ceil(cols.length / 8)) : 1;
     for (let i = 0; i < cols.length; i++) {
       const c = cols[i];
       const tot = u.num(c.total);
@@ -303,20 +333,26 @@
         plot += '<div class="pghost" aria-hidden="true"></div>';
       } else if (tot > 0) {
         const hp = Math.max(tot / maxV * 78, 3);
-        plot += `<div class="pval">${tot.toFixed(1)}</div>`;
+        if (!long) plot += `<div class="pval">${tot.toFixed(1)}</div>`;
         plot += `<div class="pbar" style="height:${hp.toFixed(1)}%">${barInner(c.d, tot)}</div>`;
       }
       plot += '</div>';
-      axis += `<span${c.today ? ' class="today"' : ''}>${c.today ? '<i class="tdot"></i>' : ''}${u.esc(u.mdOf(c.date))}</span>`;
+      const isLast = i === cols.length - 1;
+      const showLabel = !long || (i % labelEvery === 0 && i < cols.length - 2) || isLast;
+      axis += `<span${c.today ? ' class="today"' : ''}>${c.today ? '<i class="tdot"></i>' : ''}${showLabel ? u.esc(u.mdOf(c.date)) : ''}</span>`;
     }
 
-    const aria = '近 7 日用电柱图：最高 ' + maxV.toFixed(2) + ' kWh' +
+    const aria = '近 ' + range + ' 日用电柱图：最高 ' + maxV.toFixed(2) + ' kWh' +
       (maxDate ? '（' + u.mdOf(maxDate) + '）' : '') +
       '，合计 ' + totalShown.toFixed(1) + ' kWh' +
       (m.valid && m.todayTotal <= 0 ? '，今日数据未出' : '');
 
-    const html = `<div class="chart" role="img" aria-label="${u.esc(aria)}"><div class="plot">${plot}</div><div class="px">${axis}</div></div>`;
-    return secHTML('近 7 日用电', '合计 ' + totalShown.toFixed(1) + ' kWh', html);
+    const colW = range >= 90 ? 14 : 22;
+    const scrollLabel = '近 ' + range + ' 日用电，可横向滚动';
+    const html = long
+      ? `<div class="chart chart--long"><div class="chscroll" tabindex="0" role="region" aria-label="${u.esc(scrollLabel)}" data-key="ch-${u.esc(h.id)}"><div class="chin" role="img" aria-label="${u.esc(aria)}" style="--col:${colW}px"><div class="plot">${plot}</div><div class="px">${axis}</div></div></div></div>`
+      : `<div class="chart" role="img" aria-label="${u.esc(aria)}"><div class="plot">${plot}</div><div class="px">${axis}</div></div>`;
+    return `<div class="sec">${chartHead('近 ' + range + ' 日用电', '合计 ' + totalShown.toFixed(1) + ' kWh', rangeTabs(h, range))}${html}</div>`;
   }
 
   function monthsSection(h, idx) {
@@ -395,17 +431,30 @@
         `</div>${subHtml}</div>`;
     }
     const tail = String(h.cons_no_tail === null || h.cons_no_tail === undefined ? '' : h.cons_no_tail);
-    const label = (tail ? tail + ' ' : '') + '近一年交费记录（' + raw.length + ' 笔，可滚动）';
+    const label = (tail ? tail + ' ' : '') + '交费记录（' + raw.length + ' 笔，可滚动）';
     const head = raw.length + ' 笔 · 合计 ' + u.money(sumAmt);
-    return `<div class="sec"><div class="shead"><span class="st">近一年交费记录</span><span class="sv">${u.esc(head)}</span></div>` +
+    return `<div class="sec"><div class="shead"><span class="st">交费记录</span><span class="sv">${u.esc(head)}</span></div>` +
       `<div class="payscroll" tabindex="0" role="region" data-key="pay-${idx}" data-fk="pay-${idx}" aria-label="${u.esc(label)}">${rows}</div></div>`;
   }
 
   function chartSections(h, m) {
-    if (!m.hasDays) {
-      return secHTML('分时与日用电', '', '<div class="nodata">分时/日用电暂不可用</div>');
+    if (m.range !== 7) {
+      const st = SGCC.history.status(h.id, m.range);
+      if (st.kind !== 'ok') {
+        const msg = st.kind === 'error'
+          ? ('历史数据暂不可用' + (st.msg ? '：' + st.msg : ''))
+          : '正在加载近 ' + m.range + ' 日数据…';
+        const loadingAttr = st.kind === 'loading'
+          ? ` data-hist-loading="${u.esc(h.id)}:${m.range}" aria-busy="true"`
+          : '';
+        return `<div class="sec">${chartHead('日用电', '', rangeTabs(h, m.range))}` +
+          `<div class="nodata"${loadingAttr}>${u.esc(msg)}</div></div>`;
+      }
     }
-    return touSection(m) + chartSection(m);
+    if (!m.hasDays) {
+      return `<div class="sec">${chartHead('分时与日用电', '', rangeTabs(h, m.range))}<div class="nodata">分时/日用电暂不可用</div></div>`;
+    }
+    return touSection(m) + chartSection(m, h);
   }
 
   function cardHTML(a, h, ctx) {
@@ -420,11 +469,15 @@
     chips += `<span class="chip">${typeIcon(typ)}${typ === 'heat' ? '采暖用电' : '峰谷用电'}</span>`;
 
     const name = h.name ? String(h.name) : '未命名户号';
+    const histBtn = h.id
+      ? `<button type="button" class="btn-ghost btn-hist" data-act="open-history" data-hh="${u.esc(h.id)}" data-fk="hist-${u.esc(h.id)}" aria-haspopup="dialog" aria-controls="historyDlg" title="历史趋势与导出">历史</button>`
+      : '';
     const head = `<div class="chead"><div class="hleft"><h3 class="cname" id="${id}" title="${u.esc(name)}">${u.esc(name)}</h3>` +
       `<div class="chips">${chips}</div></div>` +
-      `<div class="ctail">户号 · ${u.esc(h.cons_no_tail || '—')}</div></div>`;
+      `<div class="ctail"><span>户号 · ${u.esc(h.cons_no_tail || '—')}</span>${histBtn}</div></div>`;
 
-    const m = daysModel(h, ctx.today);
+    const range = rangeOf(h);
+    const m = daysModel(h, ctx.today, range);
     let body = head + heroHTML(h) + powerCutAlertHTML(h);
     if (h.error) body += alertHTML(h.error, ctx.idx);
     body += metricsHTML(h);
@@ -457,15 +510,21 @@
   }
 
   function snap() {
-    const o = { y: window.scrollY || window.pageYOffset || 0, mons: {}, fk: null };
+    const o = { y: window.scrollY || window.pageYOffset || 0, mons: {}, ch: {}, fk: null };
     const mons = document.querySelectorAll('.monscroll, .payscroll');
     for (let i = 0; i < mons.length; i++) {
       const k = mons[i].getAttribute('data-key');
       if (k) o.mons[k] = mons[i].scrollTop;
     }
+    const chs = document.querySelectorAll('.chscroll');
+    for (let i = 0; i < chs.length; i++) {
+      const k = chs[i].getAttribute('data-key');
+      if (k) o.ch[k] = chs[i].scrollLeft;
+    }
     const dlg = document.getElementById('acctDlg');
+    const histDlg = document.getElementById('historyDlg');
     const ae = document.activeElement;
-    if (!(dlg && dlg.open) && ae && ae.getAttribute) {
+    if (!(dlg && dlg.open) && !(histDlg && histDlg.open) && ae && ae.getAttribute) {
       o.fk = ae.getAttribute('data-fk');
     }
     return o;
@@ -478,8 +537,14 @@
       const k = mons[i].getAttribute('data-key');
       if (k && typeof o.mons[k] === 'number') mons[i].scrollTop = o.mons[k];
     }
+    const chs = document.querySelectorAll('.chscroll');
+    for (let i = 0; i < chs.length; i++) {
+      const k = chs[i].getAttribute('data-key');
+      if (k && typeof o.ch[k] === 'number') chs[i].scrollLeft = o.ch[k];
+    }
     const dlg = document.getElementById('acctDlg');
-    if (!(dlg && dlg.open) && o.fk) {
+    const histDlg = document.getElementById('historyDlg');
+    if (!(dlg && dlg.open) && !(histDlg && histDlg.open) && o.fk) {
       const els = document.querySelectorAll('[data-fk]');
       for (let i = 0; i < els.length; i++) {
         if (els[i].getAttribute('data-fk') === o.fk) {
@@ -489,6 +554,21 @@
       }
     }
     window.scrollTo(0, o.y);
+  }
+
+  // Long-range charts open scrolled to the newest (right-most) day; resnap
+  // afterwards restores any position the user had scrolled to before re-render.
+  function scrollChartsToEnd() {
+    const chs = document.querySelectorAll('.chscroll');
+    for (let i = 0; i < chs.length; i++) chs[i].scrollLeft = chs[i].scrollWidth;
+  }
+
+  function triggerHistoryLoads() {
+    const els = document.querySelectorAll('[data-hist-loading]');
+    for (let i = 0; i < els.length; i++) {
+      const parts = String(els[i].getAttribute('data-hist-loading') || '').split(':');
+      if (parts.length === 2 && SGCC.history) SGCC.history.ensure(parts[0], parseInt(parts[1], 10));
+    }
   }
 
   function focusByKey(root, fk) {
@@ -615,6 +695,8 @@
         html += cardHTML(pairs[i].a, pairs[i].h, { today: today, multi: multi, idx: i });
       }
       hEl.innerHTML = html;
+      scrollChartsToEnd();
+      triggerHistoryLoads();
       return;
     }
 

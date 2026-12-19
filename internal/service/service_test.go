@@ -1,11 +1,128 @@
 package service
 
 import (
+	"bytes"
 	"encoding/json"
 	"testing"
+	"time"
 
+	"sgcc-power/internal/config"
+	"sgcc-power/internal/history"
 	"sgcc-power/internal/sgcc"
 )
+
+func historyRowCount(t *testing.T, h *history.Store, key string) int {
+	t.Helper()
+	ctx := t.Context()
+	n := 0
+	if d, err := h.QueryDaily(ctx, key, "2000-01-01", "2999-12-31", 0); err == nil {
+		n += len(d.Days)
+	}
+	if m, err := h.QueryMonthly(ctx, key); err == nil {
+		n += len(m.Months)
+	}
+	if p, err := h.QueryPayments(ctx, key, 0); err == nil {
+		n += p.Total
+	}
+	if b, err := h.QueryBalance(ctx, key, 0); err == nil {
+		n += len(b.Points)
+	}
+	return n
+}
+
+func TestHistoryPersistAndMerge(t *testing.T) {
+	dir := t.TempDir()
+	cfg, err := config.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hist, err := history.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hist.Close()
+	svc := New(cfg)
+	if svc.History() != nil {
+		t.Fatal("history must be nil by default")
+	}
+	svc.SetHistory(hist)
+
+	now := time.Date(2026, 12, 18, 8, 0, 0, 0, sgcc.Shanghai)
+	key := history.HouseholdKey("33", "0000123456", "")
+	rec := history.HouseholdRecord{
+		Key: key, AccountName: "家里", ConsName: "主宅", ConsNoTail: "123456", ProNo: "33", ConsType: "01",
+		Days: []sgcc.DailyUsage{
+			{Date: "2026-12-15", Total: 5.0, Valley: 1, Flat: 2, Peak: 2, Tip: 0},
+			{Date: "2026-12-17", Total: 9.25, Valley: 1, Flat: 4, Peak: 4, Tip: 0.25},
+			{Date: "2026-12-18", Total: 0},
+		},
+		Months:   []sgcc.Monthly{{YM: "202611", Fee: 108, Pq: 200}},
+		Payments: []sgcc.PaymentRecord{{PayDate: "2026-11-20 10:00:00", Amount: 100, Mode: "微信"}},
+		Balance:  &history.Balance{Mode: "balance", Balance: 50, MonthPq: 9.25},
+	}
+	svc.persistHousehold(rec, now)
+	// Previous-year bills as the backfill would store them.
+	rec.At = now
+	if err := hist.RecordMonths(t.Context(), rec, []sgcc.Monthly{{YM: "202512", Fee: 120, Pq: 240}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := hist.MarkBackfillYear(t.Context(), key, 2025); err != nil {
+		t.Fatal(err)
+	}
+
+	// A round where every sub-call failed: history fills the gaps.
+	hs := HouseholdState{Name: "主宅", ConsNoTail: "123456"}
+	svc.mergeHistory(&hs, key)
+	if len(hs.Months) != 2 || hs.Months[0].YM != "202611" || hs.LastMonth == nil || hs.LastMonth.YM != "202611" {
+		t.Fatalf("months not merged from history: %+v", hs.Months)
+	}
+	if hs.YearAvgPrice != 0.54 {
+		t.Fatalf("YearAvgPrice = %v, want 0.54", hs.YearAvgPrice)
+	}
+	if len(hs.Days) != 3 || hs.LatestDay == nil || hs.LatestDay.Date != "2026-12-17" || hs.LatestDay.Total != 9.25 {
+		t.Fatalf("days/LatestDay not filled with newest non-zero day: days=%+v latest=%+v", hs.Days, hs.LatestDay)
+	}
+	if len(hs.Payments) != 1 || hs.Payments[0].Amount != 100 {
+		t.Fatalf("payments not filled from history: %+v", hs.Payments)
+	}
+
+	// Days returned by the API this round must not be replaced by history.
+	hs2 := HouseholdState{Days: []sgcc.DailyUsage{{Date: "2026-12-18", Total: 1}}}
+	svc.mergeHistory(&hs2, key)
+	if len(hs2.Days) != 1 || hs2.Days[0].Date != "2026-12-18" {
+		t.Fatalf("fresh days overwritten: %+v", hs2.Days)
+	}
+
+	// The privacy id is exposed for the frontend; the full 户号 never is.
+	hs.ID = key
+	raw, _ := json.Marshal(hs)
+	var parsed map[string]any
+	_ = json.Unmarshal(raw, &parsed)
+	if parsed["id"] != key {
+		t.Fatalf("id = %v, want %s", parsed["id"], key)
+	}
+	if bytes.Contains(raw, []byte("0000123456")) {
+		t.Fatal("state JSON leaked the full household number")
+	}
+	// Nothing is persisted for an all-failed round.
+	before := historyRowCount(t, hist, key)
+	svc.persistHousehold(history.HouseholdRecord{Key: key}, now)
+	if after := historyRowCount(t, hist, key); after != before {
+		t.Fatalf("all-failed round wrote rows: %d -> %d", before, after)
+	}
+}
+
+func TestNeedsBackfillYearRollover(t *testing.T) {
+	if !needsBackfill(0, 2025) {
+		t.Fatal("initial household must need backfill")
+	}
+	if needsBackfill(2025, 2025) {
+		t.Fatal("already backfilled 2025 must skip")
+	}
+	if !needsBackfill(2025, 2026) {
+		t.Fatal("year rollover to 2027 (target 2026) must backfill")
+	}
+}
 
 func TestAccountStateLoggedInJSON(t *testing.T) {
 	st := State{

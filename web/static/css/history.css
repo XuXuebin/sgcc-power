@@ -1,0 +1,56 @@
+/* ---------- history dialog ---------- */
+dialog.dlg--wide{width:min(760px,calc(100vw - 32px));max-width:calc(100vw - 32px)}
+.hsec{padding:14px 0 4px;border-top:1px solid var(--line)}
+.hsec:first-child{border-top:0;padding-top:0}
+.hsec .shead{margin-bottom:10px}
+.hnodata{padding:14px 0}
+
+.hchart{position:relative;background:var(--well);border:1px solid var(--line);border-radius:var(--r-well);padding:6px 6px 2px}
+.hsvg{display:block;overflow:visible;touch-action:pan-y;cursor:crosshair}
+.hsvg:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
+.hgrid{stroke:var(--line);stroke-width:1;stroke-dasharray:2 3}
+.hlab{fill:var(--text-3);font-size:10px;font-variant-numeric:tabular-nums}
+.harea{fill:var(--tou-flat);opacity:.14}
+.hline{fill:none;stroke:var(--tou-flat);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.hline--pay{stroke:var(--danger);stroke-width:1.4;stroke-dasharray:4 3}
+.hdot{fill:var(--surface);stroke:var(--tou-flat);stroke-width:1.2}
+.hcur{fill:var(--text-1);stroke:var(--surface);stroke-width:1.5;pointer-events:none}
+.htip{
+  position:absolute;top:8px;left:8px;transform:translateX(-50%);
+  background:var(--surface-2);border:1px solid var(--line-2);border-radius:8px;
+  padding:4px 8px;font-size:11px;line-height:16px;color:var(--text-1);
+  font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;
+  box-shadow:0 6px 18px rgba(0,0,0,.35);
+}
+.htip[hidden]{display:none}
+.hhint{margin:6px 0 0;font-size:11px;line-height:16px;color:var(--text-3)}
+
+.ywrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-well);background:var(--well)}
+.ywrap:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.ytable{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:12px;line-height:18px}
+.ytable th,.ytable td{padding:8px 10px;text-align:left;white-space:nowrap;border-top:1px solid var(--line)}
+.ytable thead th{border-top:0;font-size:11px;font-weight:500;color:var(--text-3)}
+.ytable tbody th{font-weight:600;color:var(--text-1)}
+.ytable td.num,.ytable th.num{text-align:right}
+.ytable tbody tr:hover{background:var(--surface-2)}
+.yoy{font-weight:600}
+.yoy.up{color:var(--danger)}
+.yoy.down{color:var(--ok)}
+.yoy.flat,.yoy.na{color:var(--text-3);font-weight:400}
+
+.exgrid{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.exrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;background:var(--well);border:1px solid var(--line);border-radius:var(--r-well)}
+.exname{font-size:12.5px;line-height:18px;color:var(--text-1);font-weight:500}
+.exlinks{display:inline-flex;gap:6px}
+.exlink{
+  display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:var(--r-ctl);
+  border:1px solid var(--line-2);background:var(--surface);color:var(--text-1);
+  font-size:11.5px;font-weight:500;text-decoration:none;font-variant-numeric:tabular-nums;
+}
+.exlink:hover{background:var(--surface-2);border-color:var(--line-input)}
+.exlink:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+
+@media (max-width:639px){
+  .ytable th,.ytable td{padding:7px 8px;font-size:11.5px}
+  .htip{max-width:90%;white-space:normal;text-align:center}
+}

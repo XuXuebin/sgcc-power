@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"sgcc-power/internal/config"
+	"sgcc-power/internal/history"
 	"sgcc-power/internal/sgcc"
 )
 
@@ -26,6 +28,7 @@ var (
 
 // HouseholdState is the flattened view of one 户号.
 type HouseholdState struct {
+	ID             string               `json:"id,omitempty"`
 	Account        string               `json:"account"`
 	Name           string               `json:"name"`
 	ConsNoTail     string               `json:"cons_no_tail"`
@@ -95,6 +98,7 @@ type pendingLogin struct {
 // Service orchestrates SGCC data polling, caching, and login lifecycle.
 type Service struct {
 	cfg     *config.Store
+	hist    *history.Store
 	mu      sync.RWMutex
 	state   State
 	pending map[string]pendingLogin
@@ -113,6 +117,13 @@ func New(cfg *config.Store) *Service {
 func (s *Service) Config() config.Config {
 	return s.cfg.Get()
 }
+
+// SetHistory enables the optional SQLite history store. When nil (the
+// default) the service keeps the pure in-memory + latest.json behaviour.
+func (s *Service) SetHistory(h *history.Store) { s.hist = h }
+
+// History returns the configured history store, or nil when disabled.
+func (s *Service) History() *history.Store { return s.hist }
 
 // Snapshot returns the latest fetched state.
 func (s *Service) Snapshot() State {
@@ -200,8 +211,19 @@ func (s *Service) Refresh() {
 			}
 		}
 		for _, h := range allowed {
-			hs := s.fetchHousehold(client, h, start, end, now.Year())
+			key := history.HouseholdKey(h.ProNo, h.ConsNoDst, h.ConsNo)
+			hs, rec := s.fetchHousehold(client, h, start, end, now.Year())
+			hs.ID = key
 			hs.Account = as.Name
+			rec.AccountName = as.Name
+			if s.hist != nil {
+				// The household row must exist before either backfill helper
+				// can record its progress.
+				s.persistHousehold(rec, now)
+				s.backfillDaily(client, h, rec, now)
+				s.backfillPrevYear(client, h, hs, rec, now)
+				s.mergeHistory(&hs, key)
+			}
 			if cuts := cutsByCons[h.ConsNo]; len(cuts) > 0 {
 				hs.PowerCuts = cuts
 			} else if cuts := cutsByCons[h.ConsNoDst]; len(cuts) > 0 {
@@ -226,6 +248,146 @@ func (s *Service) Refresh() {
 	s.mu.Unlock()
 
 	s.writeSnapshot(st)
+}
+
+// historyIOTimeout bounds each SQLite interaction during a refresh.
+const historyIOTimeout = 10 * time.Second
+
+func needsBackfill(done, target int) bool {
+	return done < target
+}
+
+// dailyBackfillDays matches the widest observed useful window in c11/f01.
+// The API accepts it; dates before the account actually had data come back as
+// zero-only days and are safely persisted by the normal non-zero-protected path.
+const dailyBackfillDays = 730
+
+// backfillDaily fetches long-range daily usage once per household so a newly
+// added account immediately has history instead of waiting for daily refreshes
+// to accumulate it. A successful upstream call is marked even when the meter
+// has no usable rows; transient network/API failures are retried next refresh.
+func (s *Service) backfillDaily(c *sgcc.Client, h sgcc.HouseholdInfo, rec history.HouseholdRecord, now time.Time) {
+	ctx, cancel := context.WithTimeout(context.Background(), historyIOTimeout)
+	defer cancel()
+	done, err := s.hist.DailyBackfillDays(ctx, rec.Key)
+	if err != nil && !errors.Is(err, history.ErrNotFound) {
+		log.Printf("household %s: daily backfill check failed: %v", rec.ConsNoTail, err)
+		return
+	}
+	if !needsBackfill(done, dailyBackfillDays) {
+		return
+	}
+	start := now.AddDate(0, 0, -dailyBackfillDays).Format("2006-01-02")
+	end := now.Format("2006-01-02")
+	days, _, err := c.Daily(h.Household, rec.ConsType, start, end)
+	if err != nil {
+		log.Printf("household %s: daily backfill %d days failed: %s", rec.ConsNoTail, dailyBackfillDays, sgcc.SanitizeForLog(err.Error()))
+		return
+	}
+	backfill := history.HouseholdRecord{
+		Key:         rec.Key,
+		AccountName: rec.AccountName,
+		ConsName:    rec.ConsName,
+		ConsNoTail:  rec.ConsNoTail,
+		ProNo:       rec.ProNo,
+		ElecType:    rec.ElecType,
+		ConsType:    rec.ConsType,
+		At:          now,
+		Days:        days,
+	}
+	if err := s.hist.RecordHouseholdSnapshot(ctx, backfill); err != nil {
+		log.Printf("household %s: daily backfill store failed: %v", rec.ConsNoTail, err)
+		return
+	}
+	if err := s.hist.MarkDailyBackfill(ctx, rec.Key, dailyBackfillDays); err != nil {
+		log.Printf("household %s: mark daily backfill failed: %v", rec.ConsNoTail, err)
+	}
+}
+
+// backfillPrevYear fetches last year's bills once per household (and again
+// after each New Year) so that monthly history accumulates across years.
+func (s *Service) backfillPrevYear(c *sgcc.Client, h sgcc.HouseholdInfo, hs HouseholdState, rec history.HouseholdRecord, now time.Time) {
+	ctx, cancel := context.WithTimeout(context.Background(), historyIOTimeout)
+	defer cancel()
+	target := now.Year() - 1
+	done, err := s.hist.BackfillYear(ctx, rec.Key)
+	if err != nil && !errors.Is(err, history.ErrNotFound) {
+		log.Printf("household %s: backfill check failed: %v", hs.ConsNoTail, err)
+		return
+	}
+	if !needsBackfill(done, target) {
+		return
+	}
+	months, err := c.Monthly(h.Household, target)
+	if err != nil {
+		log.Printf("household %s: backfill %d bills failed: %s", hs.ConsNoTail, target, sgcc.SanitizeForLog(err.Error()))
+		return
+	}
+	if err := s.hist.RecordMonths(ctx, rec, months); err != nil {
+		log.Printf("household %s: backfill %d bills store failed: %v", hs.ConsNoTail, target, err)
+		return
+	}
+	// Mark as attempted even with an empty list to avoid re-querying every cycle.
+	if err := s.hist.MarkBackfillYear(ctx, rec.Key, target); err != nil {
+		log.Printf("household %s: mark backfill year failed: %v", hs.ConsNoTail, err)
+	}
+}
+
+// persistHousehold stores one refresh snapshot when at least one sub-call
+// produced usable data.
+func (s *Service) persistHousehold(rec history.HouseholdRecord, now time.Time) {
+	if rec.Balance == nil && rec.Days == nil && rec.Months == nil && rec.Payments == nil {
+		return
+	}
+	rec.At = now
+	ctx, cancel := context.WithTimeout(context.Background(), historyIOTimeout)
+	defer cancel()
+	if err := s.hist.RecordHouseholdSnapshot(ctx, rec); err != nil {
+		log.Printf("household %s: history write failed: %v", rec.ConsNoTail, err)
+	}
+}
+
+// mergeHistory folds the accumulated SQLite data into the view: full
+// cross-year bills, recent payments, and local fallbacks for sub-calls that
+// failed this round. Days stay a 7-day window for API compatibility.
+func (s *Service) mergeHistory(hs *HouseholdState, key string) {
+	ctx, cancel := context.WithTimeout(context.Background(), historyIOTimeout)
+	defer cancel()
+	if ms, err := s.hist.QueryMonthly(ctx, key); err == nil && len(ms.Months) > 0 {
+		hs.Months = history.MonthsAsSGCC(ms.Months)
+		if hs.LastMonth == nil {
+			hs.LastMonth = &hs.Months[0]
+		}
+	} else if err != nil {
+		log.Printf("household %s: history months read failed: %v", hs.ConsNoTail, err)
+	}
+	hs.AvgPrice, hs.YearAvgPrice = CalcAvgPrices(hs.Months, hs.LastMonth)
+	if len(hs.Days) == 0 {
+		if ds, err := s.hist.QueryDaily(ctx, key, "", "", 7); err == nil && len(ds.Days) > 0 {
+			hs.Days = make([]sgcc.DailyUsage, 0, len(ds.Days))
+			for _, p := range ds.Days {
+				hs.Days = append(hs.Days, sgcc.DailyUsage{Date: p.Date, Total: p.Total, Valley: p.Valley, Flat: p.Flat, Peak: p.Peak, Tip: p.Tip})
+			}
+			hs.LatestDay = latestNonZeroDay(hs.Days)
+		}
+	}
+	if ps, err := s.hist.QueryPayments(ctx, key, 50); err == nil && len(ps.Payments) > 0 {
+		hs.Payments = history.PaymentsAsSGCC(ps.Payments)
+	}
+}
+
+func latestNonZeroDay(days []sgcc.DailyUsage) *sgcc.DailyUsage {
+	for i := len(days) - 1; i >= 0; i-- {
+		if days[i].Total > 0 {
+			d := days[i]
+			return &d
+		}
+	}
+	if len(days) > 0 {
+		d := days[len(days)-1]
+		return &d
+	}
+	return nil
 }
 
 func allowsHousehold(a config.Account, h sgcc.HouseholdInfo) bool {
@@ -343,7 +505,7 @@ func ResolveBalance(bal map[string]any, fallbackSum float64, lastMonth *sgcc.Mon
 	return res
 }
 
-func (s *Service) fetchHousehold(c *sgcc.Client, h sgcc.HouseholdInfo, start, end string, year int) HouseholdState {
+func (s *Service) fetchHousehold(c *sgcc.Client, h sgcc.HouseholdInfo, start, end string, year int) (HouseholdState, history.HouseholdRecord) {
 	hs := HouseholdState{
 		Account:    "",
 		Name:       h.ConsName,
@@ -354,8 +516,17 @@ func (s *Service) fetchHousehold(c *sgcc.Client, h sgcc.HouseholdInfo, start, en
 		ConsType:   h.ConsType,
 		UpdatedAt:  time.Now().In(sgcc.Shanghai).Format("2006-01-02 15:04:05"),
 	}
+	rec := history.HouseholdRecord{
+		Key:        history.HouseholdKey(h.ProNo, h.ConsNoDst, h.ConsNo),
+		ConsName:   hs.Name,
+		ConsNoTail: hs.ConsNoTail,
+		ProNo:      h.ProNo,
+		ElecType:   h.ElecType,
+		ConsType:   h.ConsType,
+	}
 	if hs.Name == "" {
 		hs.Name = "户号 " + hs.ConsNoTail
+		rec.ConsName = hs.Name
 	}
 	bal, err := c.Balance(h.Household)
 	if err != nil {
@@ -371,6 +542,7 @@ func (s *Service) fetchHousehold(c *sgcc.Client, h sgcc.HouseholdInfo, start, en
 		hs.Payable = v
 	}
 	if days, total, err := c.Daily(h.Household, h.ConsType, start, end); err == nil {
+		rec.Days = days
 		hs.Days = days
 		if hs.MonthPq == 0 {
 			hs.MonthPq = total
@@ -389,6 +561,7 @@ func (s *Service) fetchHousehold(c *sgcc.Client, h sgcc.HouseholdInfo, start, en
 		hs.Error = sgcc.SanitizeForLog(err.Error())
 	}
 	if months, err := c.Monthly(h.Household, year); err == nil && len(months) > 0 {
+		rec.Months = months
 		hs.Months = months
 		best := months[0]
 		for _, m := range months {
@@ -398,7 +571,6 @@ func (s *Service) fetchHousehold(c *sgcc.Client, h sgcc.HouseholdInfo, start, en
 		}
 		hs.LastMonth = &best
 	}
-	hs.AvgPrice, hs.YearAvgPrice = CalcAvgPrices(hs.Months, hs.LastMonth)
 
 	res := ResolveBalance(bal, h.SumMoney, hs.LastMonth)
 	hs.Balance = res.Balance
@@ -416,11 +588,19 @@ func (s *Service) fetchHousehold(c *sgcc.Client, h sgcc.HouseholdInfo, start, en
 	if hs.Payable == 0 && res.Payable > 0 {
 		hs.Payable = res.Payable
 	}
+	hs.AvgPrice, hs.YearAvgPrice = CalcAvgPrices(hs.Months, hs.LastMonth)
 
 	if pays, err := c.PaymentRecords(h.Household, 1); err == nil && len(pays) > 0 {
+		rec.Payments = pays
 		hs.Payments = pays
 	}
-	return hs
+	if bal != nil {
+		rec.Balance = &history.Balance{
+			Mode: hs.BalanceMode, Balance: hs.Balance, PrepayBal: hs.PrepayBal, Payable: hs.Payable,
+			SettledAmt: hs.SettledAmt, MonthPq: hs.MonthPq, EstiAmt: hs.EstiAmt, DayNum: hs.DayNum,
+		}
+	}
+	return hs, rec
 }
 
 func round4(v float64) float64 {

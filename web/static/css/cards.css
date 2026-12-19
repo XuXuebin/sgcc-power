@@ -181,3 +181,31 @@
   .prow{padding:6px}
   .prow-main{grid-template-columns:76px minmax(0,1fr) auto;gap:6px}
 }
+
+/* ---------- day-range tabs & long chart ---------- */
+.st .sv{margin-left:8px;font-weight:400}
+.rtabs{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--well)}
+.rtab{
+  appearance:none;border:0;background:transparent;color:var(--text-3);cursor:pointer;
+  height:22px;padding:0 8px;border-radius:calc(var(--r-ctl) - 2px);
+  font:inherit;font-size:11px;line-height:22px;font-weight:500;white-space:nowrap;
+  font-variant-numeric:tabular-nums;transition:background .12s ease,color .12s ease;
+}
+.rtab:hover{color:var(--text-1)}
+.rtab.on{background:var(--surface);color:var(--text-1);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.rtab:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.chscroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent;border-radius:8px;overscroll-behavior-x:contain}
+.chscroll::-webkit-scrollbar{height:6px}
+.chscroll::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:3px}
+.chscroll:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.chin{min-width:max-content}
+.chart--long .plot,.chart--long .px{gap:3px}
+.chart--long .pcol{flex:0 0 var(--col,22px)}
+.chart--long .px span{flex:0 0 var(--col,22px)}
+
+.ctail{display:flex;align-items:center;gap:8px}
+.btn-hist{height:24px;padding:0 8px;font-size:11px;line-height:22px;border-radius:var(--r-ctl);flex:0 0 auto}
+@media (max-width:639px){
+  .chead{flex-wrap:wrap}
+  .ctail{padding-top:0}
+}
